@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ViperOLED — True black for every page</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A tiny browser extension that forces true OLED black on every page you open. Zero extra render passes — pure CSS.">
+    <meta property="og:title" content="ViperOLED">
+    <meta property="og:description" content="True OLED black on every page. Zero GPU overhead.">
+    <meta property="og:image" content="https://raw.githubusercontent.com/ViperShard/ViperOLED/main/icons/vipershard-logo.png">
+    <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/ViperShard/ViperOLED/main/icons/favicon.png">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #08080f;
+            --bg-2: #0d0d18;
+            --text: rgba(255,255,255,0.96);
+            --text-dim: rgba(255,255,255,0.62);
+            --text-faint: rgba(255,255,255,0.38);
+            --line: rgba(255,255,255,0.08);
+            --line-bright: rgba(255,255,255,0.16);
+            --glass: rgba(255,255,255,0.04);
+            --gold: #c9a36b;
+            --gold-soft: rgba(201,163,107,0.1);
+            --gold-bright: #e0bc8a;
+        }
+
+        html, body { height: 100%; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            -webkit-font-smoothing: antialiased;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+        a { color: inherit; text-decoration: none; }
+
+        .nav {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 100;
+            padding: 18px 36px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(8,8,15,0.6);
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            border-bottom: 1px solid var(--line);
+        }
+        .nav-brand {
+            display: flex; align-items: center; gap: 10px;
+            font-size: 14px; font-weight: 600; letter-spacing: -0.2px;
+        }
+        .nav-brand img { width: 22px; height: 22px; object-fit: contain; }
+        .nav-links { display: flex; gap: 28px; font-size: 13.5px; color: var(--text-dim); }
+        .nav-links a { transition: color 0.15s; }
+        .nav-links a:hover { color: var(--text); }
+
+        .hero {
+            min-height: 100vh;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            padding: 120px 24px 80px;
+            text-align: center;
+            position: relative;
+        }
+        .hero::before {
+            content: "";
+            position: absolute; inset: 0;
+            background:
+                radial-gradient(circle at 30% 20%, rgba(0,0,0,0.6), transparent 50%),
+                radial-gradient(circle at 70% 80%, rgba(201,163,107,0.05), transparent 50%);
+            pointer-events: none;
+        }
+        .hero-eyebrow {
+            font-size: 12px; text-transform: uppercase;
+            letter-spacing: 2.5px; color: var(--gold); margin-bottom: 18px;
+        }
+        .hero h1 {
+            font-size: clamp(40px, 7vw, 76px);
+            font-weight: 700; letter-spacing: -2px;
+            line-height: 1.05; max-width: 900px; margin-bottom: 22px;
+        }
+        .hero h1 em {
+            font-style: normal;
+            background: linear-gradient(135deg, var(--gold), var(--gold-bright));
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+        }
+        .hero p {
+            font-size: clamp(16px, 1.6vw, 19px);
+            color: var(--text-dim); max-width: 580px; margin-bottom: 40px;
+        }
+        .cta-row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+        .btn {
+            padding: 14px 28px; border-radius: 12px;
+            font-size: 14px; font-weight: 600; letter-spacing: -0.1px;
+            transition: all 0.18s ease; border: 1px solid transparent;
+            display: inline-flex; align-items: center; gap: 8px;
+        }
+        .btn-primary { background: linear-gradient(135deg, var(--gold), #b8915a); color: #1a1408; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(201,163,107,0.25); }
+        .btn-ghost { background: var(--glass); border-color: var(--line-bright); color: var(--text); }
+        .btn-ghost:hover { background: rgba(255,255,255,0.07); }
+
+        .demo {
+            margin-top: 64px;
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 18px; max-width: 820px; width: 100%;
+        }
+        @media (max-width: 680px) { .demo { grid-template-columns: 1fr; } }
+        .demo-card {
+            border-radius: 14px; padding: 22px 24px;
+            text-align: left; font-size: 14px; line-height: 1.7;
+            border: 1px solid var(--line);
+        }
+        .demo-card h3 {
+            font-size: 11px; text-transform: uppercase;
+            letter-spacing: 1.6px; color: var(--text-faint);
+            margin-bottom: 14px; font-weight: 600;
+        }
+        .demo-before {
+            background: #ffffff; color: #1a1a1a;
+        }
+        .demo-before h3 { color: #999; }
+        .demo-after {
+            background: #000000; color: #e8e8e8;
+            border-color: rgba(255,255,255,0.12);
+        }
+        .demo-after h3 { color: rgba(255,255,255,0.3); }
+        .demo-after .fake-link { color: #7ab3ff; text-decoration: underline; }
+        .demo-after .fake-btn {
+            display: inline-block; margin-top: 10px;
+            padding: 5px 14px; background: #111; border: 1px solid #333;
+            border-radius: 6px; font-size: 13px; color: #e8e8e8;
+        }
+
+        section.body {
+            padding: 80px 24px; max-width: 880px; margin: 0 auto;
+        }
+        section.body + section.body { padding-top: 0; }
+        section.body h2 {
+            font-size: 28px; font-weight: 700;
+            letter-spacing: -0.6px; margin-bottom: 22px;
+        }
+        section.body h3 {
+            font-size: 16px; font-weight: 600;
+            margin-top: 26px; margin-bottom: 10px; color: var(--gold);
+        }
+        section.body p, section.body li { color: var(--text-dim); font-size: 15px; }
+        section.body ol, section.body ul { padding-left: 22px; margin-bottom: 12px; }
+        section.body li { margin-bottom: 6px; }
+        section.body code {
+            font-family: "SF Mono", "JetBrains Mono", Menlo, monospace;
+            font-size: 13px; background: var(--glass);
+            border: 1px solid var(--line); padding: 1px 7px;
+            border-radius: 6px; color: var(--text);
+        }
+
+        .install-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px; margin-top: 18px;
+        }
+        .install-card {
+            background: var(--glass); border: 1px solid var(--line);
+            border-radius: 14px; padding: 22px;
+        }
+        .install-card h3 { margin-top: 0; }
+
+        footer {
+            padding: 40px 24px 60px; border-top: 1px solid var(--line);
+            text-align: center; color: var(--text-faint); font-size: 13px;
+        }
+        footer a { color: var(--text-dim); }
+        footer a:hover { color: var(--gold); }
+    </style>
+</head>
+<body>
+    <nav class="nav">
+        <div class="nav-brand">
+            <img src="https://raw.githubusercontent.com/ViperShard/ViperOLED/main/icons/vipershard-logo.png" alt="">
+            ViperOLED
+        </div>
+        <div class="nav-links">
+            <a href="#install">Install</a>
+            <a href="#how">How it works</a>
+            <a href="https://github.com/ViperShard/ViperOLED">GitHub</a>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <div class="hero-eyebrow">A ViperShard extension · <span data-version-label>v1.0.0</span></div>
+        <h1>Every page.<br><em>True black.</em></h1>
+        <p>Forces OLED black on every site you open — no white flash, no GPU overhead, one small toggle to disable per tab if something breaks.</p>
+        <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/ViperShard/ViperOLED/archive/refs/heads/main.zip">Download <span data-version-label>v1.0.0</span> .zip</a>
+            <a class="btn btn-ghost" href="#install">Install instructions</a>
+        </div>
+
+        <div class="demo">
+            <div class="demo-card demo-before">
+                <h3>Before</h3>
+                <p>Another blinding white page with a bright toolbar and light grey cards eating your eyes in a dark room.</p>
+                <p style="margin-top:10px"><span style="display:inline-block;padding:5px 14px;background:#f5f5f5;border:1px solid #ddd;border-radius:6px;font-size:13px;color:#333">Button</span></p>
+            </div>
+            <div class="demo-card demo-after">
+                <h3>After</h3>
+                <p>Pure <span class="fake-link">#000000</span> backgrounds everywhere. Text at a comfortable off-white. Colors stay true.</p>
+                <p><span class="fake-btn">Button</span></p>
+            </div>
+        </div>
+    </section>
+
+    <section class="body" id="install">
+        <h2>Install</h2>
+        <p>Plain JavaScript, no build step, Manifest V3. Works on every browser that supports extensions.</p>
+
+        <div class="install-grid">
+            <div class="install-card">
+                <h3>Edge / Chrome / Brave / Opera / Arc</h3>
+                <ol>
+                    <li>Download the <a href="https://github.com/ViperShard/ViperOLED/archive/refs/heads/main.zip" style="color:var(--gold)">latest .zip</a> and unzip it.</li>
+                    <li>Open <code>edge://extensions</code> (or <code>chrome://extensions</code>).</li>
+                    <li>Toggle <strong>Developer mode</strong> on.</li>
+                    <li>Click <strong>Load unpacked</strong> → pick the <code>ViperOLED</code> folder.</li>
+                </ol>
+            </div>
+            <div class="install-card">
+                <h3>Firefox</h3>
+                <ol>
+                    <li>Visit <code>about:debugging#/runtime/this-firefox</code>.</li>
+                    <li>Click <strong>Load Temporary Add-on…</strong></li>
+                    <li>Select <code>manifest.json</code> inside the unzipped folder.</li>
+                </ol>
+                <p style="margin-top:10px;font-size:13px;color:var(--text-faint)">Temporary add-ons unload on restart. Permanent install requires AMO signing.</p>
+            </div>
+            <div class="install-card">
+                <h3>Safari</h3>
+                <p>Use Apple's <code>safari-web-extension-converter</code> (Xcode) to convert the folder. Standard MV3 — no code changes needed.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="body" id="how">
+        <h2>How it works</h2>
+        <p>A CSS <code>filter: invert(1) hue-rotate(180deg)</code> is applied to the root <code>&lt;html&gt;</code> element. This flips the entire page to dark at the compositor layer — the browser's GPU applies a single color matrix during compositing, with no extra render passes and no repaint. White becomes <code>#000000</code>, colours stay accurate because the 180° hue rotation corrects for the inversion.</p>
+
+        <h3>Images and video</h3>
+        <p>Photos, videos, and canvases get the same filter applied a second time. Double-inverting cancels out, so media always looks exactly as the author intended.</p>
+
+        <h3>Per-tab toggle</h3>
+        <p>A small pill in the top-right corner of every page lets you disable OLED mode for that tab. State is stored in <code>sessionStorage</code> so it resets when the tab closes — next time you open the site it's dark again.</p>
+
+        <h3>No white flash</h3>
+        <p>The CSS runs at <code>document_start</code>, before any HTML is parsed. The page is dark from the first pixel.</p>
+
+        <h3>What it requires</h3>
+        <p>No permissions. No network calls. No storage API. No telemetry. A content script and a stylesheet.</p>
+    </section>
+
+    <footer>
+        <p>Part of the <a href="https://github.com/ViperShard">ViperShard</a> family · <a href="https://github.com/ViperShard/ViperOLED">Source on GitHub</a> · MIT licensed</p>
+    </footer>
+
+    <script>
+        fetch("https://raw.githubusercontent.com/ViperShard/ViperOLED/main/manifest.json", { cache: "no-cache" })
+            .then(r => r.ok ? r.json() : null)
+            .then(m => {
+                if (!m || !m.version) return;
+                document.querySelectorAll("[data-version-label]").forEach(el => { el.textContent = "v" + m.version; });
+            })
+            .catch(() => {});
+    </script>
+</body>
+</html>

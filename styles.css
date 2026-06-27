@@ -1,0 +1,32 @@
+/*
+ * ViperOLED — page-level OLED dark mode via CSS invert.
+ *
+ * Applying filter:invert(1) hue-rotate(180deg) to the root element
+ * flips the entire page to dark with zero extra render passes — the
+ * browser applies it as a compositor color-matrix, not a second paint.
+ * hue-rotate(180deg) corrects colors so blues stay blue, reds stay red.
+ *
+ * Media (img, video, canvas) get the same filter applied again so the
+ * double-invert cancels out and they show at their original colors.
+ */
+
+html.viperoled {
+    filter: invert(1) hue-rotate(180deg) !important;
+    background: #fff !important; /* becomes #000 after invert */
+}
+
+/* Double-invert media so it looks normal */
+html.viperoled img,
+html.viperoled video,
+html.viperoled picture,
+html.viperoled canvas,
+html.viperoled embed,
+html.viperoled object,
+html.viperoled [style*="background-image"] {
+    filter: invert(1) hue-rotate(180deg) !important;
+}
+
+/* Double-invert the toggle button so it stays readable */
+html.viperoled #viperoled-btn {
+    filter: invert(1) hue-rotate(180deg) !important;
+}
